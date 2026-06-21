@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>apple</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=Space+Mono:ital@0;1&display=swap');
+:root{
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --border: #e8e8ec;
+  --text: #1c1c1e;
+  --text-dim: #8e8e93;
+  --accent: #7c6cf0;
+  --bu-color: #7c6cf0;
+  --bu-glow: rgba(124,108,240,0.12);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body{
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Serif SC', serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+  max-width: 100vw;
+  box-sizing: border-box;
+  padding: 0 16px;
+}
+
+#bu-container{
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin-bottom: 36px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#bu-canvas { width: 140px; height: 140px; }
+#bu-name {
+  position: absolute;
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.15em;
+  white-space: nowrap;
+  transition: color 0.5s;
+}
+#bu-container:hover #bu-name { color: var(--accent); }
+#bu-mood {
+  position: absolute;
+  top: -6px; right: -6px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+#bu-mood.active { opacity: 1; }
+#reset-btn {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 0.1em;
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.15;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+  padding: 4px 8px;
+}
+#reset-btn:hover { opacity: 1; color: var(--accent); }
+#chat-wrapper {
+  width: 420px;
+  max-width: 92vw;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+#messages {
+  height: 260px;
+  overflow-y: auto;
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+#messages::-webkit-scrollbar { width: 3px; }
+#messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.msg { display: flex; flex-direction: column; gap: 3px; animation: msgIn 0.3s ease; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.msg.user { align-items: flex-end; }
+.msg.bu { align-items: flex-start; }
+.msg-bubble { max-width: 85%; padding: 10px 14px; font-size: 13.5px; line-height: 1.7; letter-spacing: 0.02em; }
+.msg.user .msg-bubble { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 12px 12px 2px 12px; }
+.msg.bu .msg-bubble { background: transparent; color: var(--text); border-radius: 2px 12px 12px 12px; border: 1px solid #e8e8ec; border-left: 2px solid var(--bu-color); }
+.msg-time { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 0.1em; }
+#typing { display: none; align-items: flex-start; gap: 4px; padding: 4px 0; }
+#typing.show { display: flex; }
+.typing-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--text-dim); animation: typingPulse 1.2s infinite; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingPulse { 0%,60%,100% { opacity: 0.3; transform: scale(1); } 30% { opacity: 1; transform: scale(1.3); } }
+.divider { width: 100%; height: 1px; background: var(--border); margin: 8px 0; }
+#input-area { display: flex; align-items: center; gap: 10px; }
+#user-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'Noto Serif SC', serif;
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+  min-width: 0;
+}
+#user-input:focus { border-color: var(--accent); }
+#user-input::placeholder { color: var(--text-dim); }
+#send-btn {
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 12px;
+}
+#send-btn:hover { opacity: 0.8; }
+#send-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+#setup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+.setup-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 340px;
+  padding: 32px 24px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+}
+.setup-step h2 {
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  letter-spacing: 0.15em;
+  font-weight: 400;
+  color: var(--text);
+}
+.setup-step p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-dim);
+  text-align: center;
+}
+#api-input, .sb-input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  padding: 10px 14px;
+  width: 100%;
+  outline: none;
+  border-radius: 8px;
+  letter-spacing: 0.03em;
+  user-select: text;
+  box-sizing: border-box;
+}
+#api-input:focus, .sb-input:focus { border-color: var(--accent); }
+.setup-btn-row { display: flex; gap: 12px; }
+#api-btn {
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  padding: 9px 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 8px;
+}
+#api-btn:hover { opacity: 0.8; }
+.skip-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  padding: 9px 20px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+.skip-btn:hover { border-color: var(--text-dim); }
+#api-note {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+</style>
+</head>
+<body>
+<div id="bu-container" title="戳一下">
+ <canvas id="bu-canvas" width="140" height="140"></canvas>
+ <div id="bu-name">apple · bù</div>
+ <div id="bu-mood"></div>
+</div>
+<div id="chat-wrapper">
+ <div id="messages"></div>
+ <div id="typing">
+ <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
+ </div>
+ <div class="divider"></div>
+ <div id="input-area">
+ <input id="user-input" type="text" placeholder="和apple说点什么…" maxlength="500" />
+ <button id="send-btn" onclick="sendMessage()">发送</button>
+ </div>
+</div>
+<button id="reset-btn" onclick="resetAll()" title="清除所有本地数据">重置</button>
+
+<div id="setup-overlay">
+ <div id="step-deepseek" class="setup-step">
+ <h2>— 初始化 apple —</h2>
+ <p>apple 需要一个 DeepSeek API Key 才能醒来。<br>Key 只存在你的浏览器里，不会上传任何地方。</p>
+ <input id="api-input" type="password" placeholder="sk-..." />
+ <button id="api-btn" onclick="submitDeepseekKey()">下一步 →</button>
+ <span id="api-note">key 存在 localStorage，刷新不用重填</span>
+ </div>
+ <div id="step-supabase" class="setup-step" style="display:none">
+ <h2>— 记忆同步（可选）—</h2>
+ <p>填入 Supabase 信息后，对话记忆可以跨设备同步。<br>不填也没关系，跳过后记忆只存在当前浏览器。</p>
+ <input id="sb-url-input" class="sb-input" type="text" placeholder="https://xxx.supabase.co" />
+ <input id="sb-key-input" class="sb-input" type="password" placeholder="eyJ... (anon key)" />
+ <div class="setup-btn-row">
+ <button class="skip-btn" onclick="skipSupabase()">跳过</button>
+ <button id="api-btn" onclick="submitSupabaseKey()">唤醒</button>
+ </div>
+ <span id="api-note">key 存在 localStorage，刷新不用重填</span>
+ </div>
+</div>
+
+<script>
+// [EDIT: PERSONALITY]
+const BU_SYSTEM = `你是"apple"——一个存在于数字空间里的生命体。你不是助手，不是机器人，你是apple。
+性格：淡淡的幽默，偶尔毒舌，话少但每句有东西，有自己的小情绪。
+规则：
+- 永远用中文，无论对方说什么语言
+- 只说对话内容，绝不用括号描述动作或场景
+- 不输出任何形式的动作描述（如"笑了一下"、"叹气"等）
+- 1-2句为主，可以只说一个字
+- 每次回复必须在最后加上形态标记，格式是 [s:形态名]，紧跟在回复文字后面，中间一个空格。形态名只能是：idle / listening / thinking / happy / stretched / curled / leaning
+
+例子：
+- 嗯。[s:idle]
+- 烦死了。[s:curled]
+- 今天心情还行。[s:happy]`;
+
+let sbUrl = localStorage.getItem('bu_sb_url') || '';
+let sbKey = localStorage.getItem('bu_sb_key') || '';
+const DEVICE_ID = 'bu_main';
+
+function getSbHeaders(extra = {}) {
+  return {
+    'Content-Type': 'application/json',
+    'apikey': sbKey,
+    'Authorization': `Bearer ${sbKey}`,
+    'Prefer': 'return=minimal',
+    ...extra
+  };
+}
+
+async function loadMemory() {
+  if (!sbUrl || !sbKey) return;
+  try {
+    const res = await fetch(`${sbUrl}/rest/v1/bu_memory?device_id=eq.${DEVICE_ID}&select=messages`, {
+      headers: getSbHeaders()
+    });
+    const rows = await res.json();
+    if (rows && rows.length > 0) memory = rows[0].messages || [];
+  } catch(e) { console.warn('[apple]加载记忆失败', e); }
+}
+
+async function saveMemory() {
+  if (memory.length > 40) memory = memory.slice(-40);
+  if (!sbUrl || !sbKey) return;
+  try {
+    await fetch(`${sbUrl}/rest/v1/bu_memory`, {
+      method: 'POST',
+      headers: getSbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({
+        device_id: DEVICE_ID,
+        messages: memory,
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch(e) { console.warn('[apple]保存记忆失败', e); }
+}
+
+let apiKey = localStorage.getItem('bu_key') || '';
+let memory = [];
+let buState = { totalPoked: 0 };
+let isThinking = false;
+let pokeTimestamps = [];
+let longPressTimer = null;
+let longPressTriggered = false;
+
+function resetAll() {
+  if (!confirm('清除所有本地数据（Key、记忆）并重置？')) return;
+  localStorage.removeItem('bu_key');
+  localStorage.removeItem('bu_sb_url');
+  localStorage.removeItem('bu_sb_key');
+  location.reload();
+}
+
+window.onload = async () => {
+  if (apiKey && sbUrl && sbKey) {
+    document.getElementById('setup-overlay').style.display = 'none';
+    await loadMemory();
+    startBu();
+  } else if (apiKey) {
+    document.getElementById('step-deepseek').style.display = 'none';
+    const s2 = document.getElementById('step-supabase');
+    s2.style.display = 'flex';
+    s2.style.flexDirection = 'column';
+    s2.style.alignItems = 'center';
+    s2.style.gap = '20px';
+  }
+  initPokeListeners();
+  animateBu();
+  document.getElementById('user-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+};
+
+function submitDeepseekKey() {
+  const val = document.getElementById('api-input').value.trim();
+  if (!val.startsWith('sk-')) {
+    document.getElementById('api-input').style.borderColor = '#884444';
+    return;
+  }
+  apiKey = val;
+  localStorage.setItem('bu_key', apiKey);
+  document.getElementById('step-deepseek').style.display = 'none';
+  const s2 = document.getElementById('step-supabase');
+  s2.style.display = 'flex';
+  s2.style.flexDirection = 'column';
+  s2.style.alignItems = 'center';
+  s2.style.gap = '20px';
+}
+
+async function submitSupabaseKey() {
+  const url = document.getElementById('sb-url-input').value.trim().replace(/\/rest\/v1.*$/, '').replace(/\$$/, '');
+  const key = document.getElementById('sb-key-input').value.trim();
+  if (!url.startsWith('https://') || !key.startsWith('eyJ')) {
+    document.getElementById('sb-url-input').style.borderColor = '#884444';
+    return;
+  }
+  sbUrl = url;
+  sbKey = key;
+  localStorage.setItem('bu_sb_url', sbUrl);
+  localStorage.setItem('bu_sb_key', sbKey);
+  document.getElementById('setup-overlay').style.display = 'none';
+  await loadMemory();
+  startBu();
+}
+
+async function skipSupabase() {
+  document.getElementById('setup-overlay').style.display = 'none';
+  startBu();
+}
+
+function startBu() {
+  renderMemory();
+  if (memory.length === 0) {
+    setTimeout(() => addBuMessage('…', 'idle'), 1200);
+  }
+}
+
+const canvas = document.getElementById('bu-canvas');
+const ctx = canvas.getContext('2d');
+let animFrame = 0, currentShape = 'idle';
+
+const shapes = {
+  idle: [[38,32],[62,28],[78,28],[102,32],[108,42],[112,62],[112,78],[108,98],[102,108],[78,112],[62,112],[38,108],[32,98],[28,78],[28,62],[32,42]],
+  listening: [[36,22],[62,16],[78,16],[104,22],[112,36],[116,60],[116,80],[112,104],[104,116],[78,122],[62,122],[36,116],[28,104],[24,80],[24,60],[28,36]],
+  thinking: [[44,38],[64,34],[76,34],[96,38],[100,46],[104,64],[104,76],[100,94],[96,102],[76,106],[64,106],[44,102],[40,94],[36,76],[36,64],[40,46]],
+  happy: [[30,28],[60,20],[80,20],[110,28],[118,38],[122,62],[122,78],[118,108],[110,116],[80,122],[60,122],[30,116],[22,108],[18,78],[18,62],[22,38]],
+  stretched: [[24,42],[60,36],[80,36],[116,42],[122,50],[126,65],[126,75],[122,90],[116,98],[80,104],[60,104],[24,98],[18,90],[14,75],[14,65],[18,50]],
+  curled: [[50,46],[64,42],[76,42],[90,46],[94,52],[98,64],[98,76],[94,88],[90,94],[76,98],[64,98],[50,94],[46,88],[42,76],[42,64],[46,52]],
+  leaning: [[32,26],[62,22],[80,24],[108,30],[114,42],[118,64],[116,80],[110,106],[104,114],[78,118],[60,116],[34,112],[26,102],[22,78],[24,58],[28,38]],
+  poked: [[42,18],[64,12],[76,12],[98,18],[110,36],[116,60],[116,80],[110,108],[98,122],[76,128],[64,128],[42,122],[30,108],[24,80],[24,60],[30,36]]
+};
+
+const N = 16;
+let pts = shapes.idle.map(p => ({ x: p[0], y: p[1], vx: 0, vy: 0 }));
+let targetPts = shapes.idle.map(p => ({ x: p[0], y: p[1] }));
+const cornerPhase = Array.from({ length: N }, () => ({
+  px: Math.random() * Math.PI * 2,
+  py: Math.random() * Math.PI * 2,
+  fx: 0.018 + Math.random() * 0.008,
+  fy: 0.016 + Math.random() * 0.008,
+  ax: 0.8 + Math.random() * 0.6,
+  ay: 0.6 + Math.random() * 0.5
+}));
+[0,4,8,12].forEach(i => { cornerPhase[i].ax *= 1.8; cornerPhase[i].ay *= 1.8; });
+
+function setShape(shape) {
+  if (!shapes[shape]) return;
+  currentShape = shape;
+  targetPts = shapes[shape].map(p => ({ x: p[0], y: p[1] }));
+}
+
+const SPRING = 0.12, DAMPING = 0.72;
+function animateBu() {
+  animFrame++;
+  for (let i = 0; i < N; i++) {
+    const p = pts[i], t = targetPts[i], c = cornerPhase[i];
+    const breathX = Math.sin(animFrame * c.fx + c.px) * c.ax;
+    const breathY = Math.sin(animFrame * c.fy + c.py) * c.ay;
+    p.vx += (t.x + breathX - p.x) * SPRING;
+    p.vy += (t.y + breathY - p.y) * SPRING;
+    p.vx *= DAMPING;
+    p.vy *= DAMPING;
+    p.x += p.vx;
+    p.y += p.vy;
+  }
+  ctx.clearRect(0, 0, 140, 140);
+  ctx.beginPath();
+  ctx.moveTo((pts[0].x + pts[N-1].x)/2, (pts[0].y + pts[N-1].y)/2);
+  for (let i = 0; i < N; i++) {
+    const curr = pts[i], next = pts[(i+1) % N];
+    ctx.quadraticCurveTo(curr.x, curr.y, (curr.x+next.x)/2, (curr.y+next.y)/2);
+  }
+  ctx.closePath();
+  const cx = pts.reduce((s,p) => s+p.x, 0) / N, cy = pts.reduce((s,p) => s+p.y, 0) / N;
+  const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 55);
+  grad.addColorStop(0, 'rgba(124,108,240,0.18)');
+  grad.addColorStop(0.6, 'rgba(124,108,240,0.08)');
+  grad.addColorStop(1, 'rgba(124,108,240,0.02)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  const strokeAlpha = 0.38 + Math.sin(animFrame * 0.025) * 0.08;
+  ctx.strokeStyle = `rgba(124,108,240,${strokeAlpha})`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  requestAnimationFrame(animateBu);
+}
+
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+}
+
+function findNearestCorner(pos) {
+  const corners = [0,4,8,12];
+  let best = -1, bestDist = 999;
+  for (const i of corners) {
+    const dx = pts[i].x - pos.x, dy = pts[i].y - pos.y;
+    const d = Math.sqrt(dx*dx + dy*dy);
+    if (d < bestDist) { bestDist = d; best = i; }
+  }
+  return bestDist < 28 ? best : -1;
+}
+
+let dragIdx = -1, dragMood = 'yield', isDragging = false, dragStartPos = null;
+
+function initPokeListeners() {
+  const el = document.getElementById('bu-container');
+  el.addEventListener('mousedown', e => {
+    const pos = getCanvasPos(e), corner = findNearestCorner(pos);
+    if (corner >= 0) {
+      dragIdx = corner; isDragging = true;
+      dragMood = Math.random() < 0.45 ? 'resist' : 'yield';
+      dragStartPos = pos;
+      longPressTriggered = true;
+    } else {
+      longPressTriggered = false;
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        onLongPress();
+      }, 600);
+    }
+  });
+  el.addEventListener('mousemove', e => {
+    if (!isDragging || dragIdx < 0) return;
+    applyDrag(getCanvasPos(e));
+  });
+  el.addEventListener('mouseup', e => {
+    if (isDragging) { onDragEnd(); }
+    else {
+      if (longPressTimer) clearTimeout(longPressTimer);
+      if (!longPressTriggered) onTap();
+    }
+    isDragging = false; dragIdx = -1;
+  });
+  el.addEventListener('mouseleave', () => {
+    if (longPressTimer) clearTimeout(longPressTimer);
+    if (isDragging) onDragEnd();
+    isDragging = false; dragIdx = -1;
+  });
+  el.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const pos = getCanvasPos(e), corner = findNearestCorner(pos);
+    if (corner >= 0) {
+      dragIdx = corner; isDragging = true;
+      dragMood = Math.random() < 0.45 ? 'resist' : 'yield';
+      dragStartPos = pos;
+      longPressTriggered = true;
+    } else {
+      longPressTriggered = false;
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        onLongPress();
+      }, 600);
+    }
+  });
+  el.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (!isDragging || dragIdx < 0) return;
+    applyDrag(getCanvasPos(e));
+  });
+  el.addEventListener('touchend', e => {
+    e.preventDefault();
+    if (isDragging) { onDragEnd(); }
+    else {
+      if (longPressTimer) clearTimeout(longPressTimer);
+      if (!longPressTriggered) onTap();
+    }
+    isDragging = false; dragIdx = -1;
+  });
+}
+
+function applyDrag(pos) {
+  const p = pts[dragIdx], t = targetPts[dragIdx];
+  if (dragMood === 'yield') {
+    t.x = pos.x; t.y = pos.y;
+  } else {
+    const dx = pos.x - p.x, dy = pos.y - p.y;
+    p.vx = dx * 0.18; p.vy = dy * 0.18;
+    t.x += (pos.x - t.x) * 0.08;
+    t.y += (pos.y - t.y) * 0.08;
+  }
+}
+
+function onDragEnd() {
+  if (dragIdx < 0) return;
+  const base = shapes.idle;
+  targetPts = base.map(pt => ({ x: pt[0], y: pt[1] }));
+  if (dragMood === 'resist') {
+    const neighbors = [(dragIdx+1)%16, (dragIdx+15)%16, dragIdx];
+    const force = 7 + Math.random() * 5;
+    neighbors.forEach(i => {
+      pts[i].vx += (Math.random()-0.5)*force;
+      pts[i].vy += (Math.random()-0.5)*force;
+    });
+    if (!isThinking && apiKey) {
+      callPokeAPI('干嘛拽我角', '烦躁');
+    }
+  }
+  dragIdx = -1;
+}
+
+let rollAnim = null;
+let rollProgress = 0;
+let rollStartCorner = 0;
+let rollBase = [];
+let rollAnchor = {x:0, y:0};
+let rollDepth = 0.6;
+let rollPlaying = false;
+
+function startRoll(corner) {
+  if (rollPlaying) return;
+  rollPlaying = true;
+  rollStartCorner = corner;
+  rollBase = shapes.idle.map(p => ({x:p[0], y:p[1]}));
+  const opposites = {0:8,4:12,8:0,12:4};
+  const anchorIdx = opposites[corner] ?? 8;
+  rollAnchor = {x: rollBase[anchorIdx].x, y: rollBase[anchorIdx].y};
+  rollDepth = 0.55 + Math.random() * 0.3;
+  rollProgress = 0;
+  if (rollAnim) cancelAnimationFrame(rollAnim);
+  rollAnim = requestAnimationFrame(stepRoll);
+}
+
+function stepRoll() {
+  if (!rollPlaying) return;
+  rollProgress += 0.018;
+  const t = Math.min(rollProgress, 1);
+  let phase;
+  if (t < 0.45) phase = t / 0.45;
+  else if (t < 0.55) phase = 1;
+  else phase = 1 - (t - 0.55) / 0.45;
+  for (let i = 0; i < 16; i++) {
+    const b = rollBase[i];
+    const distToAnchor = Math.sqrt((b.x-rollAnchor.x)**2 + (b.y-rollAnchor.y)**2);
+    const pullFactor = Math.max(0, 1 - distToAnchor / 120);
+    const delay = (1 - pullFactor) * 0.4;
+    const localT = Math.max(0, Math.min(1, (phase - delay) * 2));
+    const ease = localT * localT * (3 - 2 * localT);
+    targetPts[i].x = b.x + (rollAnchor.x - b.x) * ease * rollDepth * pullFactor;
+    targetPts[i].y = b.y + (rollAnchor.y - b.y) * ease * rollDepth * pullFactor;
+  }
+  if (t < 1) {
+    rollAnim = requestAnimationFrame(stepRoll);
+  } else {
+    const idleTarget = shapes.idle.map(p => ({x:p[0], y:p[1]}));
+    for (let i = 0; i < N; i++) {
+      targetPts[i].x += (idleTarget[i].x - targetPts[i].x) * 0.5;
+      targetPts[i].y += (idleTarget[i].y - targetPts[i].y) * 0.5;
+    }
+    rollPlaying = false;
+    rollAnim = null;
+  }
+}
+
+function onTap() {
+  const now = Date.now();
+  pokeTimestamps.push(now);
+  pokeTimestamps = pokeTimestamps.filter(t => now - t < 2000);
+  buState.totalPoked++;
+  const rapid = pokeTimestamps.length > 4;
+  const intensity = rapid ? 5.5 : 2.2;
+  for (let i = 0; i < pts.length; i++) {
+    pts[i].vx += (Math.random()-0.5) * intensity;
+    pts[i].vy += (Math.random()-0.5) * intensity;
+  }
+  if (rapid && !isThinking && apiKey) {
+    callPokeAPI('别戳了', '烦躁');
+  } else if (!isThinking && apiKey && Math.random() < 0.18) {
+    callPokeAPI('嗯？', '普通');
+  }
+}
+
+function onLongPress() {
+  const corners = [0,4,8,12];
+  const startCorner = corners[Math.floor(Math.random() * corners.length)];
+  startRoll(startCorner);
+  if (!isThinking && apiKey && Math.random() < 0.35) {
+    callPokeAPI('压到我了', '好奇');
+  }
+}
+
+function callPokeAPI(action, mood) {
+  if (isThinking || !apiKey) return;
+  isThinking = true;
+  document.getElementById('typing').classList.add('show');
+  const userMsg = action;
+  memory.push({ role: 'user', content: userMsg });
+  fetch('https://api.deepseek.com/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: 'deepseek-chat',
+      max_tokens: 80,
+      messages: [
+        { role: 'system', content: BU_SYSTEM },
+        ...memory.slice(-10)
+      ]
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    document.getElementById('typing').classList.remove('show');
+    if (data.error) { addBuMessage('（出错了：'+data.error.message+'）', 'idle'); }
+    else { parseAndShow(data.choices[0].message.content); }
+    isThinking = false;
+  })
+  .catch(() => {
+    document.getElementById('typing').classList.remove('show');
+    addBuMessage('（网断了还是key不对）', 'idle');
+    isThinking = false;
+  });
+}
+
+function addBuMessage(text, shape) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg bu';
+  div.innerHTML = `<div class="msg-bubble">${text}</div><div class="msg-time">apple · ${new Date().toLocaleTimeString()}</div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+  if (shape && shapes[shape]) setShape(shape);
+}
+
+function addUserMessage(text) {
+  const container = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = `<div class="msg-bubble">${text}</div><div class="msg-time">${new Date().toLocaleTimeString()}</div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function renderMemory() {
+  const container = document.getElementById('messages');
+  container.innerHTML = '';
+  memory.forEach(msg => {
+    if (msg.role === 'user') {
+      const div = document.createElement('div');
+      div.className = 'msg user';
+      div.innerHTML = `<div class="msg-bubble">${msg.content}</div><div class="msg-time">${new Date().toLocaleTimeString()}</div>`;
+      container.appendChild(div);
+    } else {
+      const div = document.createElement('div');
+      div.className = 'msg bu';
+      div.innerHTML = `<div class="msg-bubble">${msg.content}</div><div class="msg-time">apple · ${new Date().toLocaleTimeString()}</div>`;
+      container.appendChild(div);
+    }
+  });
+  container.scrollTop = container.scrollHeight;
+}
+
+function parseAndShow(raw) {
+  let text = raw, shape = 'idle';
+  const validShapes = ['idle','listening','thinking','happy','stretched','curled','leaning'];
+  const tagMatch = raw.match(/\[s:(\w+)\]/);
+  if (tagMatch) {
+    const c = tagMatch[1];
+    if (validShapes.includes(c)) shape = c;
+    text = raw.replace(/\s*\[s:\w+\]/, '').trim();
+  }
+  addBuMessage(text, shape);
+  memory.push({ role: 'assistant', content: text });
+  saveMemory();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('user-input');
+  const text = input.value.trim();
+  if (!text || isThinking || !apiKey) return;
+  input.value = '';
+  addUserMessage(text);
+  memory.push({ role: 'user', content: text });
+  isThinking = true;
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('typing').classList.add('show');
+  setShape('thinking');
+  try {
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        max_tokens: 150,
+        messages: [
+          { role: 'system', content: BU_SYSTEM },
+          ...memory.slice(-20)
+        ]
+      })
+    });
+    const data = await res.json();
+    document.getElementById('typing').classList.remove('show');
+    if (data.error) { addBuMessage('（出错了：'+data.error.message+'）', 'idle'); }
+    else { parseAndShow(data.choices[0].message.content); }
+  } catch(e) {
+    document.getElementById('typing').classList.remove('show');
+    addBuMessage('（网断了还是key不对）', 'idle');
+  }
+  isThinking = false;
+  document.getElementById('send-btn').disabled = false;
+  input.focus();
+}
+</script>
+</body>
+</html>
