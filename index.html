@@ -686,8 +686,13 @@ function callPokeAPI(action, mood) {
   if (isThinking || !apiKey) return;
   isThinking = true;
   document.getElementById('typing').classList.add('show');
-  const userMsg = action;
-  memory.push({ role: 'user', content: userMsg });
+  
+  // 核心修正：构建临时上下文，不污染长期全局 memory 数组，并打上明确的系统级物理动作暗示
+  const temporaryContext = [
+    ...memory.slice(-10),
+    { role: 'user', content: `[系统事件 - 用户对你做出了物理互动动作：${action}]` }
+  ];
+
   fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
@@ -696,7 +701,7 @@ function callPokeAPI(action, mood) {
       max_tokens: 80,
       messages: [
         { role: 'system', content: BU_SYSTEM },
-        ...memory.slice(-10)
+        ...temporaryContext
       ]
     })
   })
@@ -704,9 +709,12 @@ function callPokeAPI(action, mood) {
   .then(data => {
     document.getElementById('typing').classList.remove('show');
     if (data.error) { addBuMessage('（出错了：'+data.error.message+'）', 'idle'); }
-    else { parseAndShow(data.choices[0].message.content); }
+    else { 
+      memory.push({ role: 'user', content: `[系统事件 - 用户对你做出了物理互动动作：${action}]` });
+      parseAndShow(data.choices[0].message.content); 
+    }
     isThinking = false;
-  })
+  }) 
   .catch(() => {
     document.getElementById('typing').classList.remove('show');
     addBuMessage('（网断了还是key不对）', 'idle');
